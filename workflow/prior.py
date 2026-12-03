@@ -39,11 +39,14 @@ UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
 
 
 def run_accessions(raw_dir):
-    """Run accessions of the FASTQ files (ERR123_1.fastq.gz -> ERR123)."""
+    """Run accessions from FASTQ filenames or ASV community directories."""
     out = set()
     for p in Path(raw_dir).rglob("*"):
         if p.is_file() and not p.name.startswith("."):
-            out.add(p.name.split("_")[0].split(".")[0])
+            name = p.name
+            if name == "asvs.csv":
+                name = p.parent.parent.name if p.parent.name == "01_dada2" else p.parent.name
+            out.add(name.split("_")[0].split(".")[0])
     return out
 
 

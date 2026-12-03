@@ -53,6 +53,7 @@ python main.py
 ```
 
 - **One FASTQ = one community**, and the file name is the community name. `.fastq(.gz)` and `.fq(.gz)` are supported, and files may also be placed in subfolders.
+- To start from preprocessed ASV tables, run `python main.py --asv-dir asv_data`. Put one `asvs.csv` and one `counts.csv` in each `asv_data/<community>/` folder (an existing `01_dada2/` subfolder is also accepted). Use the pipeline's CSV format: `asvs.csv` has `ASV,Sequence,Kingdom,Phylum,Class,Order,Family,Genus,Eligible` columns, with `Eligible=TRUE` for bacterial ASVs assigned to a genus. `counts.csv` has `ASV,count` columns. Keep run accessions at the start of community names when available for MicrobeAtlas overlap checks. This mode skips DADA2 and SILVA classification and starts from the supplied sequences and taxonomy. Use a separate results directory if switching inputs.
 - Paired-end data (`xxx_R1/_R2`, `xxx_1/_2`, `xxx_R1_001`) are detected automatically and only R1 is used, consistent with the original workflow.
 - After an interruption, just run `python main.py` again; completed parts are skipped: already denoised communities, already selected genomes, already built GEMs, and simulations whose inputs have not changed.
 - Common options:

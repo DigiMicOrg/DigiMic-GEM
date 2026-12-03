@@ -115,6 +115,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--config", default=str(ROOT / "config.toml"))
     p.add_argument("--steps", default=",".join(STEPS), help="comma-separated subset of: " + ",".join(STEPS))
+    p.add_argument("--asv-dir", type=Path, help="read preprocessed ASV and count CSVs instead of FASTQ")
     p.add_argument("--communities", default="", help="comma-separated community names (default: all)")
     p.add_argument("--rerun", action="store_true", help="redo simulations that already finished")
     p.add_argument("--check", action="store_true", help="check tools and download databases, then stop")
@@ -139,14 +140,23 @@ def main():
     steps = [s.strip() for s in a.steps.split(",") if s.strip()]
     if bad := set(steps) - set(STEPS):
         p.error("unknown steps: " + ", ".join(sorted(bad)))
+    if a.asv_dir is not None:
+        if not a.asv_dir.is_dir():
+            p.error(f"ASV directory does not exist: {a.asv_dir}")
+        cfg["paths"]["raw_data"] = a.asv_dir.resolve()
+        steps = [step for step in steps if step != "denoise"]
+        if not steps and not a.check:
+            p.error("--asv-dir requires at least one downstream step")
+    setup_steps = ([step for step in STEPS if a.asv_dir is None or step != "denoise"]
+                   if a.check else steps)
     results = ROOT / cfg["paths"]["results"]
     results.mkdir(parents=True, exist_ok=True)
     for key in ("raw_data", "databases", "genomes", "gems"):
         (ROOT / cfg["paths"][key]).mkdir(parents=True, exist_ok=True)
 
     # ---------------------------------------------------------------- setup
-    databases.check_tools(STEPS if a.check else steps)
-    dbs = databases.ensure_databases(cfg, ROOT, STEPS if a.check else steps)
+    databases.check_tools(setup_steps)
+    dbs = databases.ensure_databases(cfg, ROOT, setup_steps)
     if a.check:
         log("Tools and databases OK:", {k: str(v) for k, v in dbs.items()})
         return 0
@@ -155,7 +165,15 @@ def main():
         os.environ["UL_GAPSEQ_DB"] = dbs["gapseq_db"]
 
     # ------------------------------------------------------- 1 read + denoise
-    if "denoise" in steps:
+    if a.asv_dir is not None:
+        dada2 = {}
+        for community in sorted(a.asv_dir.iterdir()):
+            if community.is_dir():
+                for folder in (community, community / "01_dada2"):
+                    if (folder / "asvs.csv").is_file() and (folder / "counts.csv").is_file():
+                        dada2[community.name] = folder
+                        break
+    elif "denoise" in steps:
         log("== Step 1: DADA2 denoising + genus assignment")
         dada2 = denoise.run(cfg, ROOT, dbs["silva"])
     else:
@@ -164,9 +182,11 @@ def main():
     if a.communities:
         keep = {c.strip() for c in a.communities.split(",")}
         dada2 = {k: v for k, v in dada2.items() if k in keep}
+    if not dada2 and a.asv_dir is not None:
+        p.error("no matching ASV communities with both asvs.csv and counts.csv")
     if not dada2:
         raise SystemExit("No successfully denoised communities (see results/<community>/01_dada2/).")
-    log(f"{len(dada2)} denoised communities")
+    log(f"{len(dada2)} ASV communities" if a.asv_dir is not None else f"{len(dada2)} denoised communities")
 
     # ----------------------------------------------------------- 2 genera
     genus_info = collect_taxa(dada2)
