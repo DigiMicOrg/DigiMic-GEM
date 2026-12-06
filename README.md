@@ -1,5 +1,7 @@
 # GEM-CRM workflow
 
+<img src="docs/images/digimic-logo.svg" alt="DigiMic logo" width="56">
+
 Go from raw 16S FASTQ files to a "MiCRM simulated abundance vs 16S observed abundance" comparison bar chart in one command.
 No data, caches or pre-built GEMs are included. All required reference databases, genomes and GEMs are downloaded or built automatically on the first run and cached, so they can be reused directly when you switch to new data.
 
