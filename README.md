@@ -2,61 +2,28 @@
 
 DigiMic-GEM builds genus-level genome-scale metabolic models (GEMs) from 16S amplicon data, estimates microbial consumer–resource model (MiCRM) parameters, and uses DigiMicPy to simulate the community. It compares the simulated genus-level relative abundances with the 16S observations. For the solver API and parameter definitions, see [DigiMicPy](https://github.com/DigiMicOrg/DigiMicPy).
 
-| Install name | Python import | Purpose |
-| --- | --- | --- |
-| `amplicon-to-gem` | `amplicon_to_gem` | DADA2 denoising, SILVA genus assignment, reference genome selection, and gapseq reconstruction |
-| `gem-traits` | `gem_traits` | Estimate resource uptake, leakage, maintenance, and other traits |
-| `DigiMicPy` | `digimicpy` | Validate MiCRM parameters and integrate the model |
-| `DigiMic-GEM` | `digimic` | Run the workflow and write parameters, abundance comparisons, and plots |
-
-
-Open the [Jupyter tutorial](tutorial.ipynb) for a runnable synthetic simulation and a guide to using your own 16S data.
-
 ## Install from source
 
-DigiMic-GEM requires Python 3.11 or later. Run the commands below from the `DigiMic-GEM` directory. The examples assume that the DigiMicPy checkout is in the same parent directory.
+Install Git and Conda before starting. The Conda environment provides Python 3.11 or later, R/DADA2, and the command-line tools used for reference genome selection and GEM reconstruction.
 
-```text
-workspace/
-├── DigiMicPy/
-└── DigiMic-GEM/
-    ├── amplicon_to_gem/
-    ├── gem_traits/
-    ├── environment.yml
-    ├── config.toml
-    └── main.py
-```
-
-If you do not already have the DigiMicPy source, clone it from inside `DigiMic-GEM`:
+From a directory where you want to keep both source checkouts, run:
 
 ```bash
-git clone https://github.com/DigiMicOrg/DigiMicPy.git ../DigiMicPy
-```
-
-### Start from FASTQ
-
-Create the Conda environment to install Python, R, and the command-line tools. [environment.yml](environment.yml) specifies the versions of R/DADA2, NCBI Datasets, Barrnap, Mash, gapseq, and GLPK.
-
-```bash
+git clone https://github.com/DigiMicOrg/GEM-CRM.git DigiMic-GEM
+git clone https://github.com/DigiMicOrg/DigiMicPy.git
+cd DigiMic-GEM
 conda env create -f environment.yml
 conda activate micrm16s
 python -m pip install -e ../DigiMicPy -e ./amplicon_to_gem -e ./gem_traits -e .
+python -m pip check
 python main.py --help
 ```
 
-The full workflow needs network access to retrieve reference data. Building the MicrobeAtlas prior for the first time requires approximately 3.6 GB of downloads and 16 GB of temporary disk space. Allow additional space for FASTQ files, reference genomes, and GEMs.
+If you already have a DigiMicPy checkout next to `DigiMic-GEM`, skip its clone command. Run the workflow commands below from the `DigiMic-GEM` directory with the environment active.
 
-### Start from existing ASV tables and a GEM catalog
+If you already have both ASV tables and a GEM catalog, you can use an existing Python 3.11+ environment and run the same three Python commands after cloning. This input mode skips DADA2, reference genome selection, and gapseq.
 
-With both inputs available, the workflow skips DADA2, reference genome selection, and gapseq. You can install the packages into an existing Python 3.11+ environment:
-
-```bash
-python -m pip install -e ../DigiMicPy -e ./amplicon_to_gem -e ./gem_traits -e .
-python -m pip check
-python -c "import amplicon_to_gem, gem_traits, digimicpy, digimic"
-```
-
-Trait estimation still needs the Madin and MicrobeAtlas reference data. To install either upstream package on its own, run `python -m pip install -e ./amplicon_to_gem` or `python -m pip install -e ./gem_traits`. Building GEMs from FASTQ or ASV tables still requires the external tools for those stages.
+The workflow needs network access to retrieve reference data. Building the MicrobeAtlas prior for the first time requires approximately 3.6 GB of downloads and 16 GB of temporary disk space. Allow additional space for FASTQ files, reference genomes, and GEMs.
 
 ## Prepare 16S data
 
@@ -119,54 +86,6 @@ python main.py --config config.toml \
 ```
 
 The catalog requires `genus,accession,xml_path,status` columns. Set `status` to `ok` for usable models. Each `xml_path` points to a final SBML XML file and may be absolute or relative to the catalog directory. Keep `genome-draft.xml` and `genome-Transporter.tbl` beside the final XML because trait estimation uses them to verify evidence for uptake. When moving models between machines, copy both companion files and check the XML paths in the catalog. Relative paths passed to `--asv-dir` and `--catalog` resolve against the shell's working directory.
-
-## Python API
-
-### Run the full workflow
-
-```python
-from pathlib import Path
-import tomllib
-
-import digimic
-
-config_path = Path("config.toml").resolve()
-with config_path.open("rb") as stream:
-    config = tomllib.load(stream)
-
-summary = digimic.run(config, config_path.parent, communities=["soil_A"])
-print(summary["soil_A"])
-```
-
-As with the CLI, you can pass `asv_dir` and `catalog` to reuse existing results. If you are working from another directory, set `config_path` to the location of your configuration file.
-
-### Run individual stages
-
-The following example uses the `config` and `config_path` loaded above.
-
-```python
-from amplicon_to_gem import build_gems
-from amplicon_to_gem.denoise import load_community
-from gem_traits import prepare_traits
-import digimic
-
-root = config_path.parent
-asv_dirs, catalog = build_gems(config, root, communities=["soil_A"])
-estimate_community = prepare_traits(config, root, catalog)
-asvs, counts = load_community(asv_dirs["soil_A"])
-
-output = root / config["paths"]["results"] / "soil_A" / "custom_traits"
-traits = estimate_community("soil_A", asvs, counts, output)
-
-print(traits["names"], traits["compounds"])
-print(traits["u"].shape, traits["leakage"].shape)
-
-observed, predicted, parameters = digimic.simulate(traits, config["micrm"])
-```
-
-The estimator returned by `prepare_traits` can process multiple communities that share a GEM catalog. If you have already prepared the parameter input tables, call `gem_traits.estimate_traits(source, catalog_path, cache, out)` directly. The `source` directory must contain `genera.csv`, `resources.csv`, `observed.csv`, `maintenance.csv`, `kinetics.csv`, and `prior.csv`.
-
-`digimic.simulate` returns observed relative abundances, simulated relative abundances, and the parameters passed to DigiMicPy. Use `digimic.run` or the CLI to write the comparison plots and run summary.
 
 ## Configuration
 
