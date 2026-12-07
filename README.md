@@ -9,7 +9,7 @@ Install Git and Conda before starting. The Conda environment provides Python 3.1
 From a directory where you want to keep both source checkouts, run:
 
 ```bash
-git clone https://github.com/DigiMicOrg/GEM-CRM.git DigiMic-GEM
+git clone https://github.com/DigiMicOrg/DigiMic-GEM.git DigiMic-GEM
 git clone https://github.com/DigiMicOrg/DigiMicPy.git
 cd DigiMic-GEM
 conda env create -f environment.yml
