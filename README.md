@@ -1,25 +1,25 @@
-# DigiMic-16S
+# DigiMic-GEM
 
-DigiMic-16S builds genus-level genome-scale metabolic models (GEMs) from 16S amplicon data, estimates microbial consumer–resource model (MiCRM) parameters, and uses DigiMicPy to simulate the community. It compares the simulated genus-level relative abundances with the 16S observations. For the solver API and parameter definitions, see [DigiMicPy](https://github.com/DigiMicOrg/DigiMicPy).
+DigiMic-GEM builds genus-level genome-scale metabolic models (GEMs) from 16S amplicon data, estimates microbial consumer–resource model (MiCRM) parameters, and uses DigiMicPy to simulate the community. It compares the simulated genus-level relative abundances with the 16S observations. For the solver API and parameter definitions, see [DigiMicPy](https://github.com/DigiMicOrg/DigiMicPy).
 
 | Install name | Python import | Purpose |
 | --- | --- | --- |
 | `amplicon-to-gem` | `amplicon_to_gem` | DADA2 denoising, SILVA genus assignment, reference genome selection, and gapseq reconstruction |
 | `gem-traits` | `gem_traits` | Estimate resource uptake, leakage, maintenance, and other traits |
 | `DigiMicPy` | `digimicpy` | Validate MiCRM parameters and integrate the model |
-| `digimic-16s` | `digimic` | Run the workflow and write parameters, abundance comparisons, and plots |
+| `DigiMic-GEM` | `digimic` | Run the workflow and write parameters, abundance comparisons, and plots |
 
 
 Open the [Jupyter tutorial](tutorial.ipynb) for a runnable synthetic simulation and a guide to using your own 16S data.
 
 ## Install from source
 
-DigiMic-16S requires Python 3.11 or later. Run the commands below from the `DigiMic-16S` directory. The examples assume that the DigiMicPy checkout is in the same parent directory.
+DigiMic-GEM requires Python 3.11 or later. Run the commands below from the `DigiMic-GEM` directory. The examples assume that the DigiMicPy checkout is in the same parent directory.
 
 ```text
 workspace/
 ├── DigiMicPy/
-└── DigiMic-16S/
+└── DigiMic-GEM/
     ├── amplicon_to_gem/
     ├── gem_traits/
     ├── environment.yml
@@ -27,7 +27,7 @@ workspace/
     └── main.py
 ```
 
-If you do not already have the DigiMicPy source, clone it from inside `DigiMic-16S`:
+If you do not already have the DigiMicPy source, clone it from inside `DigiMic-GEM`:
 
 ```bash
 git clone https://github.com/DigiMicOrg/DigiMicPy.git ../DigiMicPy
@@ -63,7 +63,7 @@ Trait estimation still needs the Madin and MicrobeAtlas reference data. To insta
 Create a `16data/` directory in the project and put your per-sample FASTQ files there. The workflow scans it recursively for `.fastq`, `.fq`, `.fastq.gz`, and `.fq.gz` files.
 
 ```text
-DigiMic-16S/
+DigiMic-GEM/
 ├── config.toml
 ├── main.py
 └── 16data/
