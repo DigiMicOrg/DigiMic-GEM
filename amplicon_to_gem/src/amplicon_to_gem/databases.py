@@ -2,9 +2,7 @@
 
 Downloaded once into the databases/ folder and reused afterwards:
   * SILVA 138.2 DADA2 genus training set (taxonomy assignment)
-  * Madin et al. 2020 condensed species trait table (cell size -> m)
   * gapseq sequence database (via `gapseq update-sequences`, optional)
-  * MicrobeAtlas genus x environment abundance prior (see prior.py)
 """
 
 import shutil
@@ -12,7 +10,7 @@ import subprocess
 import urllib.request
 from pathlib import Path
 
-from common import command, digest, log, tool, write_json, read_json
+from .common import command, digest, log, tool, write_json, read_json
 
 REQUIRED_TOOLS = ["Rscript", "datasets", "barrnap", "mash", "gapseq"]
 
@@ -70,16 +68,6 @@ def ensure_databases(cfg, root, steps):
             path = root / path
         out["silva"] = download(d["silva_url"], path, "SILVA trainset")
         manifest.setdefault("silva", dict(url=d["silva_url"], file=str(path.name), sha256=digest(path)))
-    if "params" in steps:
-        p = cfg["parameters"]
-        path = Path(p["madin_traits"]) if p.get("madin_traits") else db / "madin_condensed_species_NCBI.csv"
-        if not path.is_absolute():
-            path = root / path
-        out["madin"] = download(p["madin_url"], path, "Madin trait table")
-        manifest.setdefault("madin", dict(url=p["madin_url"], file=str(path.name), sha256=digest(path)))
-        import prior
-        pr = cfg.get("prior", {})
-        out["prior"] = prior.ensure(db / "microbeatlas", root / cfg["paths"]["raw_data"], int(pr.get("min_samples", 30)))
     if "gems" in steps:
         g = cfg["gems"]
         if g.get("gapseq_db"):

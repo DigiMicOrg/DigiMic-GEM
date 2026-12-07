@@ -11,7 +11,6 @@ results   = "results"    # per-community outputs, figures, summary.csv
 threads = 4               # total CPU threads to use
 parallel_denoise = 2      # communities denoised at once
 parallel_gems = 2         # GEMs built at once (threads are split between them)
-parallel_communities = 4  # MiCRM parameterisation/simulations at once
 
 [denoise]
 silva_url = "https://zenodo.org/records/14169026/files/silva_nr99_v138.2_toGenus_trainset.fa.gz?download=1"
@@ -49,7 +48,7 @@ min_samples = 30          # environment classes with fewer MicrobeAtlas samples 
 
 [micrm]
 initial_total = 0.0001    # R0 total, split uniformly over resources
-feed_total = 5.0          # total supply rho; its split over resources is inferred (calibration)
+feed_total = 5.0          # total calibration feed concentration; split inferred from this sample
 biomass = 1.0             # C0 of every consumer
 turnover = 0.1
 t_end = 300000.0
@@ -58,5 +57,3 @@ t_end = 300000.0
 # from the [prior], nutrient supply inferred from the sample (see workflow/calibrate.py).
 resource_cap = 0.2        # steady-state resource level R <= resource_cap * K (unsaturated uptake)
 detection_limit = 1e-6    # predicted relative abundance below this counts as extinct
-leave_one_out = true      # predict each genus from an environment inferred without it
-plot_scale = "linear"     # comparison bar chart y-axis: "linear" (evenly spaced ticks) or "log"

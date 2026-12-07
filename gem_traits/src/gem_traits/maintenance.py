@@ -15,7 +15,7 @@ import math
 import random
 from collections import defaultdict
 
-from common import read_csv
+from .common import read_csv
 
 ALIASES = {
     "Escherichia-Shigella": ["Escherichia", "Shigella"],

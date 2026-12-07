@@ -22,9 +22,9 @@ import math
 import re
 from pathlib import Path
 
-from common import digest, read_json, write_csv, write_json
-from kinetic_helpers import SUBSTRATES, gmean, resource_prior
-from network import Network
+from .common import digest, read_json, write_csv, write_json
+from .kinetic_helpers import SUBSTRATES, gmean, resource_prior
+from .network import Network
 
 EVIDENCE = Path(__file__).resolve().parent / "resources" / "kinetics_evidence.csv"
 

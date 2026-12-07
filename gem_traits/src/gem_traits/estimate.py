@@ -3,8 +3,8 @@
 import numpy as np
 from scipy.sparse import coo_matrix, hstack, vstack, eye
 from scipy.optimize import linprog
-from network import Network
-from entropy_solver import solve_entropy
+from .network import Network
+from .entropy_solver import solve_entropy
 
 
 def estimate(net, resource):

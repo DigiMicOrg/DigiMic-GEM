@@ -11,7 +11,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from common import log, read_csv, tool, write_json
+from .common import log, read_csv, tool, write_json
 
 FASTQ = re.compile(r"\.(fastq|fq)(\.gz)?$", re.I)
 PAIR = re.compile(r"^(?P<name>.+?)(?:[._-](?:R)?(?P<read>[12]))(?:_001)?$", re.I)

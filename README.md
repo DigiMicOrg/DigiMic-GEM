@@ -1,117 +1,213 @@
-# <img src="docs/images/digimic-logo.svg" alt="DigiMic logo" width="56"> GEM-CRM workflow
+# DigiMic-16S
 
-Go from raw 16S FASTQ files to a "MiCRM simulated abundance vs 16S observed abundance" comparison bar chart in one command.
-No data, caches or pre-built GEMs are included. All required reference databases, genomes and GEMs are downloaded or built automatically on the first run and cached, so they can be reused directly when you switch to new data.
+DigiMic-16S builds genus-level genome-scale metabolic models (GEMs) from 16S amplicon data, estimates microbial consumer–resource model (MiCRM) parameters, and uses DigiMicPy to simulate the community. It compares the simulated genus-level relative abundances with the 16S observations. For the solver API and parameter definitions, see [DigiMicPy](https://github.com/DigiMicOrg/DigiMicPy).
 
-![Comparison of MiCRM-simulated and 16S-observed relative abundances](docs/images/example.png)
+| Install name | Python import | Purpose |
+| --- | --- | --- |
+| `amplicon-to-gem` | `amplicon_to_gem` | DADA2 denoising, SILVA genus assignment, reference genome selection, and gapseq reconstruction |
+| `gem-traits` | `gem_traits` | Estimate resource uptake, leakage, maintenance, and other traits |
+| `DigiMicPy` | `digimicpy` | Validate MiCRM parameters and integrate the model |
+| `digimic-16s` | `digimic` | Run the workflow and write parameters, abundance comparisons, and plots |
 
-*Example output: observed 16S relative abundances (blue) and calibrated MiCRM relative abundances (red) across modelled genera.*
 
-## Directory layout
+Open the [Jupyter tutorial](tutorial.ipynb) for a runnable synthetic simulation and a guide to using your own 16S data.
 
-```
-GEM-CRM/
-├── main.py              # One-command entry point; runs the 6 steps in order
-├── config.toml          # All tunable parameters (paths, threads, thresholds, MiCRM settings)
-├── environment.yml      # conda environment (R/DADA2, gapseq, barrnap, mash, NCBI datasets, h5py)
-├── workflow/            # Function files for each step
-│   ├── denoise.py / denoise.R    # Step 1: DADA2 denoising + SILVA classification to genus
-│   ├── genomes.py                # Step 3: NCBI reference genomes + 16S Mash selection + similar-genus/family fallback
-│   ├── gems.py                   # Step 4: build GEMs with gapseq (resumable)
-│   ├── parameterize.py           # Step 5: sequence-supported uptake, resource panel, K
-│   ├── maintenance.py            # Step 5: cell size -> m
-│   ├── kinetic_helpers.py + resources/kinetics_evidence.csv   # Literature evidence for K
-│   ├── micrm.py                  # Step 6: U/L estimation, calibration, simulation, evaluation, plotting
-│   ├── prior.py                  # Step 5: MicrobeAtlas genus x environment abundance prior (built on first use)
-│   ├── calibrate.py              # Step 6: equal uptake budget, uptake capacity from the prior, supply from the sample
-│   ├── crm_solver.py             # Step 6: MiCRM in log-biomass with an exact Jacobian
-│   ├── estimate.py, network.py, entropy_solver.py   # U/L estimation core (from micrm_shared, unchanged)
-│   ├── ul_core.py                # SBML parsing (originally vendored, unchanged)
-│   ├── databases.py, common.py   # Tool checks, reference database download, common functions
-├── 16data/              # <- Put the raw FASTQ files here
-├── databases/           # Auto-downloaded: SILVA training set, Madin trait table, microbeatlas/ prior table
-├── genomes/             # Auto-cached: NCBI taxonomy queries, genomes, 16S, selection records
-├── gems/                # Auto-built: gapseq models (one folder per accession) + U/L computation cache
-└── results/             # Per-community results, figures/, summary.csv
+## Install from source
+
+DigiMic-16S requires Python 3.11 or later. Run the commands below from the `DigiMic-16S` directory. The examples assume that the DigiMicPy checkout is in the same parent directory.
+
+```text
+workspace/
+├── DigiMicPy/
+└── DigiMic-16S/
+    ├── amplicon_to_gem/
+    ├── gem_traits/
+    ├── environment.yml
+    ├── config.toml
+    └── main.py
 ```
 
-## Installation
+If you do not already have the DigiMicPy source, clone it from inside `DigiMic-16S`:
+
+```bash
+git clone https://github.com/DigiMicOrg/DigiMicPy.git ../DigiMicPy
+```
+
+### Start from FASTQ
+
+Create the Conda environment to install Python, R, and the command-line tools. [environment.yml](environment.yml) specifies the versions of R/DADA2, NCBI Datasets, Barrnap, Mash, gapseq, and GLPK.
 
 ```bash
 conda env create -f environment.yml
 conda activate micrm16s
-python main.py --check      # Check tools and pre-download SILVA (about 140 MB) and the Madin table
+python -m pip install -e ../DigiMicPy -e ./amplicon_to_gem -e ./gem_traits -e .
+python main.py --help
 ```
 
-An internet connection is required: NCBI (taxonomy + datasets), Zenodo (SILVA), GitHub (Madin table), MicrobeAtlas (prior, first run only: ~3.6 GB download and ~16 GB temporary disk, afterwards only a ~30 MB table is kept), and the sequence libraries that gapseq downloads by itself on first run. If NCBI requests are rate-limited, you can request an API key and put it in `ncbi_api_key` in `config.toml`, or set the environment variable `NCBI_API_KEY`.
+The full workflow needs network access to retrieve reference data. Building the MicrobeAtlas prior for the first time requires approximately 3.6 GB of downloads and 16 GB of temporary disk space. Allow additional space for FASTQ files, reference genomes, and GEMs.
 
-## Running
+### Start from existing ASV tables and a GEM catalog
+
+With both inputs available, the workflow skips DADA2, reference genome selection, and gapseq. You can install the packages into an existing Python 3.11+ environment:
 
 ```bash
-# Put the FASTQ files into 16data/
-python main.py
+python -m pip install -e ../DigiMicPy -e ./amplicon_to_gem -e ./gem_traits -e .
+python -m pip check
+python -c "import amplicon_to_gem, gem_traits, digimicpy, digimic"
 ```
 
-- **One FASTQ = one community**, and the file name is the community name. `.fastq(.gz)` and `.fq(.gz)` are supported, and files may also be placed in subfolders.
-- To start from preprocessed ASV tables, run `python main.py --asv-dir asv_data`. Put one `asvs.csv` and one `counts.csv` in each `asv_data/<community>/` folder (an existing `01_dada2/` subfolder is also accepted). Use the pipeline's CSV format: `asvs.csv` has `ASV,Sequence,Kingdom,Phylum,Class,Order,Family,Genus,Eligible` columns, with `Eligible=TRUE` for bacterial ASVs assigned to a genus. `counts.csv` has `ASV,count` columns. Keep run accessions at the start of community names when available for MicrobeAtlas overlap checks. This mode skips DADA2 and SILVA classification and starts from the supplied sequences and taxonomy. Use a separate results directory if switching inputs.
-- Paired-end data (`xxx_R1/_R2`, `xxx_1/_2`, `xxx_R1_001`) are detected automatically and only R1 is used, consistent with the original workflow.
-- After an interruption, just run `python main.py` again; completed parts are skipped: already denoised communities, already selected genomes, already built GEMs, and simulations whose inputs have not changed.
-- Common options:
-  - `--steps params,simulate`: rerun only parameterization and simulation (e.g. after changing `[micrm]` in `config.toml`).
-  - `--rerun`: force the simulation to rerun.
-  - `--replot`: only redraw the figures from finished simulations (e.g. after changing `plot_scale`).
-  - `--communities A,B`: run only the specified communities.
-- gapseq modelling of several dozen genera can take from a few hours to a day, so it is recommended to run on a server with `nohup python main.py > run.log 2>&1 &`. The number of threads is set in `[compute]`.
+Trait estimation still needs the Madin and MicrobeAtlas reference data. To install either upstream package on its own, run `python -m pip install -e ./amplicon_to_gem` or `python -m pip install -e ./gem_traits`. Building GEMs from FASTQ or ASV tables still requires the external tools for those stages.
 
-## What each step does
+## Prepare 16S data
 
-1. **Denoising (DADA2, forward reads only)**: truncLen = min(modal read length, 230). If the quality scores are nearly constant, `noqualErrfun` is used automatically. After a first failure, it retries once with relaxed parameters (no truncation, maxEE 5, noqual). Finally, ASVs are classified to genus with SILVA 138.2. Only ASVs with Kingdom = Bacteria and a genus assignment go into modelling.
-2. **Genus summary**: collect the ASV sequences of each genus across communities, together with the family assigned by SILVA.
-3. **Reference genomes**: tried in the following order, stopping at the first hit:
-   1. A genus of the same name in NCBI (restricted to Bacteria)
-   2. Aliases for combined labels (Escherichia-Shigella -> Escherichia + Shigella)
-   3. Similar genus: extract the genus name from the label, e.g. `[Eubacterium] xx group` -> Eubacterium, `Clostridium sensu stricto 1` -> Clostridium, and hyphenated combinations are split into individual genera
-   4. **Family fallback**: reference genomes of other genera in the same family, one per genus
-   5. If none is found, skip
+Create a `16data/` directory in the project and put your per-sample FASTQ files there. The workflow scans it recursively for `.fastq`, `.fq`, `.fastq.gz`, and `.fq.gz` files.
 
-   Within each tier, the search order is: NCBI reference -> type material -> any annotated assembly, taking up to `max_candidates` candidates. The 16S sequences of the candidate genomes are extracted with barrnap and compared with the ASVs of that genus using Mash, and the closest candidate is selected. The origin is recorded in the `source` column of `results/genus_references.csv`.
-4. **GEM**: gapseq find -> find-transport -> draft -> medium -> fill. Each stage has a checkpoint, stored in `gems/<accession>/`, and GEMs that have already been built are reused directly.
-5. **Parameter preparation** (one set per community, stored in `results/<community>/02_inputs/`):
-   - **Binary uptake matrix** `binary_uptake.csv`: a carbon compound (not $\mathrm{CO_2}$ / $\mathrm{HCO_3^-}$) is marked 1 only if (1) the final GEM has an extracellular exchange and a transport reaction for it, (2) that transport is already in gapseq's draft model, i.e. it was not added by gap-filling, and (3) gapseq's find-transport found a transporter sequence for it (`genome-Transporter.tbl`). Without (2)-(3) about half of each GEM's "importable" compounds have no genomic support, and in the MiCRM the genera with the most complete models win regardless of their real abundance. Cached per GEM in `gems/<accession>/uptake_inventory.json`.
-   - **Resource panel**: the union of the resources that can be taken up by all modelled genera in the community; all of them may be supplied, and how much of each is inferred in step 6.
-   - **$K$**: from literature records of whole-cell uptake, converted to $\mathrm{mM\ C}$, taking the geometric mean for the same substrate. Substrates without evidence fall back to the global geometric mean ($0.01262\ \mathrm{mM\ C}$). The same resource uses the same $K$ across all genera.
-   - **$m$**: cell volume $V$ is calculated from the cell diameter and length in Madin et al. 2020, and $m = 0.01449 V^{-0.09}$.
+```text
+DigiMic-16S/
+├── config.toml
+├── main.py
+└── 16data/
+    ├── soil_A_R1.fastq.gz
+    ├── soil_A_R2.fastq.gz
+    └── soil_B.fastq.gz
+```
 
-     Genera without trait data are assigned a random value within the known volume range (seed 42). This is a per-genus table lookup, **not inferred from genes**.
-   - **MicrobeAtlas prior** `prior.csv`: each genus's mean relative abundance in the `[prior] environment` class of MicrobeAtlas (~1.75 million single-environment samples; relative to reads of bacterial OTUs). Built on first use into `databases/microbeatlas/` (`prior.py`).
-6. **Simulation** (`results/<community>/03_micrm/`):
-   - **$U$**: for each genus $\times$ resource pair, supply 1 unit of carbon, find the first feasible retention fraction in a prior order, then use LP to find the minimum carbon flux burden $B$, with $u = 10/(1+B)$.
-   - **$L$**: take the maximum output entropy over the same feasible flux polytope as the leakage allocation. `binary_leakage.csv` lists every substrate -> product combination.
-   - **Equal uptake budget**: each genus's uptake row is rescaled to the same total capacity, spread over the carbon sources it can import. Being able to use many substrates makes a genus broad, not a bigger eater; without this, the completeness of a GEM decides who wins. Genera represented by the same genome share one maintenance rate $m$.
-   - **Uptake capacity $s$ from the prior (`calibrate.py`, `prior.py`)**: each genus's typical relative abundance in the configured environment class (`[prior] environment`, e.g. `soil`) is taken from MicrobeAtlas. The smallest per-genus scaling $s$ of the uptake capacity that makes these *typical* abundances a steady state is the genus's intrinsic competitiveness. The sample's own abundances are never used for $s$.
-   - **Nutrient supply $\rho$ from the sample**: with $U$ and $s$ fixed, an LP finds resource levels at which every genus breaks even and the supply that makes the observed abundances a steady state (closest to a uniform medium). Genera that cannot break even at any common resource state are listed in `metadata.json`, not corrected. Observed abundances are never put into $U$ or $L$, which would turn abundance into competitive rank and drive rare genera extinct.
-   - **MiCRM (`crm_solver.py`)**: integrated in log-biomass with an exact Jacobian from uniform initial biomass, so genera at $10^{-5}$ relative abundance are not lost to the solver's tolerance. Every genus's final per-capita growth rate is reported; the equilibrium's leading Jacobian eigenvalue is reported as a stability check.
-   - **Evaluation**: *leave-one-genus-out* — for each genus the supply is re-inferred without its abundance, the full community is simulated, and its predicted abundance is compared with the observed one (`leave_one_out = false` turns it off); the calibrated fit uses the sample's abundances for the supply and is within-sample. *Genome-only baseline* — equal-budget genome traits with a uniform medium and no abundance information.
-   - **Plotting**: one grouped bar chart per community, genera sorted by observed abundance: blue = observed 16S, red = calibrated MiCRM. Linear y-axis by default (`plot_scale = "log"` in `[micrm]` shows rare genera better). Leave-one-out and genome-only scores are in `metadata.json` and `summary.csv`. Redraw figures without re-simulating: `python main.py --replot`.
+- This example produces two communities, `soil_A` and `soil_B`.
+- The workflow recognizes paired-read suffixes such as `_R1` / `_R2`, `_1` / `_2`, and `_R1_001` / `_R2_001`. DADA2 uses only the forward reads, so the R2 file is optional.
+- Provide one forward FASTQ per community. If a sample spans several sequencing lanes, combine its forward-read files first. The filename determines the community name, even across different subdirectories.
+- To use another input directory, set `[paths].raw_data` in [config.toml](config.toml), for example to `"/data/study/fastq"`. Relative paths in the `[paths]` section resolve against the configuration file's directory. Use an absolute path for a custom `gapseq_db`.
 
-## Main outputs
+## Quick start
 
-| File | Content |
-|---|---|
-| `results/summary.csv` | Per-community status, genera, resources, coverage, genera found in the prior, JSD, genera retained (all / rare), leave-one-out Spearman and retention, genome-only JSD and retention, number of uptake corrections |
-| `results/figures/<community>.png` | MiCRM vs 16S comparison bar chart |
-| `results/genus_references.csv` | Genome selected for each genus, source (genus / alias / related_genus / family_surrogate), Mash distance |
-| `results/gem_catalog.csv` | genus -> GEM path and status |
-| `results/maintenance.csv` | Volume, $m$ and source for each genus |
-| `results/<community>/01_dada2/` | asvs.csv, counts.csv, qc.csv, quality.png |
-| `results/<community>/02_inputs/` | genera / resources / observed / kinetics / maintenance / binary_uptake / prior (MicrobeAtlas abundance and how it was matched) |
-| `results/<community>/03_micrm/` | parameters.npz ($U$ used, equal-budget $U$, genome $U$, uptake capacity $s$, $L$, $K$, $m$, $R_0$, inferred $\rho$, prior), environment.csv (uniform vs inferred supply, steady-state $R$), abundance_comparison.csv (observed, calibrated, leave-one-out, genome-only, prior, $s$, break-even flag, final growth rate), parameter_audit.json, simulation.json, comparison.png, metadata.json (all scores) |
+### Run from FASTQ
 
-## Notes
+```bash
+python main.py --config config.toml
+```
 
-- **Prior coverage**: genera are matched to MicrobeAtlas by SILVA lineage, then by a unique genus name; genera not found (e.g. names introduced in newer SILVA releases, or uncultured clades) get the median prior of the found genera (`match = missing_median` in `prior.csv`). The number found is in `summary.csv` (`prior_matched`).
-- **Prior and new data**: the prior table is built once and excludes the runs present in `16data/` at that time, and every sample from their studies. If later data come from a study MicrobeAtlas already contains, step 5 logs a warning; delete `databases/microbeatlas/` to rebuild the prior without them.
+Use `--community` repeatedly to select communities for downstream processing. When starting from FASTQ, the workflow scans and denoises the input before applying this filter.
 
-- `kinetics_evidence.csv` is the literature evidence for $K$ (part of the method), so it is shipped together with the code.
-- A family-fallback result is a "representative close-relative genome" and is less reliable than a same-genus match. You can filter out those rows in `genus_references.csv`, or set `family_fallback = false` in the config.
-- Communities with fewer than 2 usable GEMs are marked as skipped, with the reason written to summary.csv.
+```bash
+python main.py --config config.toml --community soil_A --community soil_B
+```
+
+### Run from existing ASV tables
+
+```bash
+python main.py --config config.toml --asv-dir /data/study/asv_tables
+```
+
+Point `--asv-dir` to the parent of the community directories. Put `asvs.csv` and `counts.csv` directly in each community directory or in its `01_dada2/` subdirectory. To reuse ASV tables produced by a previous run with the default paths, pass `--asv-dir results`.
+
+```text
+asv_tables/
+└── soil_A/
+    ├── asvs.csv
+    └── counts.csv
+```
+
+- `asvs.csv` requires the case-sensitive columns `ASV,Sequence,Genus,Eligible`. You can add `Kingdom,Phylum,Class,Order,Family` to support reference genome selection and environmental prior matching. Set `Eligible` to `TRUE` for ASVs with a genus assignment that you want to use in modeling.
+- `counts.csv` requires `ASV,count`. Provide one nonnegative read count per ASV and use the same ASV IDs in both files.
+
+### Reuse both ASV tables and GEMs
+
+```bash
+python main.py --config config.toml \
+  --asv-dir /data/study/asv_tables \
+  --catalog /data/study/results/gem_catalog.csv \
+  --community soil_A
+```
+
+The catalog requires `genus,accession,xml_path,status` columns. Set `status` to `ok` for usable models. Each `xml_path` points to a final SBML XML file and may be absolute or relative to the catalog directory. Keep `genome-draft.xml` and `genome-Transporter.tbl` beside the final XML because trait estimation uses them to verify evidence for uptake. When moving models between machines, copy both companion files and check the XML paths in the catalog. Relative paths passed to `--asv-dir` and `--catalog` resolve against the shell's working directory.
+
+## Python API
+
+### Run the full workflow
+
+```python
+from pathlib import Path
+import tomllib
+
+import digimic
+
+config_path = Path("config.toml").resolve()
+with config_path.open("rb") as stream:
+    config = tomllib.load(stream)
+
+summary = digimic.run(config, config_path.parent, communities=["soil_A"])
+print(summary["soil_A"])
+```
+
+As with the CLI, you can pass `asv_dir` and `catalog` to reuse existing results. If you are working from another directory, set `config_path` to the location of your configuration file.
+
+### Run individual stages
+
+The following example uses the `config` and `config_path` loaded above.
+
+```python
+from amplicon_to_gem import build_gems
+from amplicon_to_gem.denoise import load_community
+from gem_traits import prepare_traits
+import digimic
+
+root = config_path.parent
+asv_dirs, catalog = build_gems(config, root, communities=["soil_A"])
+estimate_community = prepare_traits(config, root, catalog)
+asvs, counts = load_community(asv_dirs["soil_A"])
+
+output = root / config["paths"]["results"] / "soil_A" / "custom_traits"
+traits = estimate_community("soil_A", asvs, counts, output)
+
+print(traits["names"], traits["compounds"])
+print(traits["u"].shape, traits["leakage"].shape)
+
+observed, predicted, parameters = digimic.simulate(traits, config["micrm"])
+```
+
+The estimator returned by `prepare_traits` can process multiple communities that share a GEM catalog. If you have already prepared the parameter input tables, call `gem_traits.estimate_traits(source, catalog_path, cache, out)` directly. The `source` directory must contain `genera.csv`, `resources.csv`, `observed.csv`, `maintenance.csv`, `kinetics.csv`, and `prior.csv`.
+
+`digimic.simulate` returns observed relative abundances, simulated relative abundances, and the parameters passed to DigiMicPy. Use `digimic.run` or the CLI to write the comparison plots and run summary.
+
+## Configuration
+
+| Setting | Purpose |
+| --- | --- |
+| `paths.raw_data` | Raw FASTQ directory. Defaults to `16data/`. |
+| `paths.databases`, `paths.genomes`, `paths.gems` | Cache directories for reference data, reference genomes, and GEMs |
+| `paths.results` | Output directory. Defaults to `results/`. |
+| `compute.threads`, `compute.parallel_denoise`, `compute.parallel_gems` | Thread budget and parallel job counts for denoising and reconstruction |
+| `denoise.trim_left`, `denoise.max_trunc_len` | Number of bases trimmed from the left and maximum truncation length |
+| `denoise.silva_trainset`, `parameters.madin_traits` | Paths to an existing SILVA training set and Madin trait table |
+| `genomes.max_candidates`, `genomes.family_fallback` | Number of candidate genomes and whether to allow a reference from another genus in the same family |
+| `parameters.min_genera` | Minimum number of modelable genera per community. Defaults to 2. |
+| `prior.environment` | MicrobeAtlas environment class. Defaults to `soil`. |
+| `micrm.feed_total`, `micrm.turnover` | Total feed concentration used in calibration and resource turnover rate |
+| `micrm.initial_total`, `micrm.biomass`, `micrm.t_end` | Initial total resources, initial biomass per genus, and integration end time |
+| `micrm.resource_cap`, `micrm.detection_limit` | Calibration resource cap relative to K and simulated relative-abundance threshold for counting retained genera |
+
+## Outputs and interpretation
+
+| Default path | Contents |
+| --- | --- |
+| `results/<community>/01_dada2/` | ASV annotations, read counts, quality-control outputs, and DADA2 logs. When reusing ASV tables, the workflow reads them from the supplied directory. |
+| `results/gem_catalog.csv` | Genus names, reference accessions, model paths, and build status. When reusing a catalog, the workflow reads the supplied file. |
+| `results/model_errors.json` | Models that could not be used for parameterization and the associated errors |
+| `results/<community>/digimic/inputs/` | Genus and resource indices, observed read counts, maintenance rates, K, and environmental priors |
+| `results/<community>/digimic/parameter_audit.json` | Trait-estimation records for genus–resource pairs |
+| `results/<community>/digimic/binary_leakage.csv` | Leakage products and whether they belong to the simulated resource panel |
+| `results/<community>/digimic/parameters.npz` | GEM-derived uptake estimates, affinity parameters, and parameters passed to the solver |
+| `results/<community>/digimic/abundance_comparison.csv` | Observed and simulated relative abundances for each modeled genus |
+| `results/<community>/digimic/comparison.png` | Genus-level relative abundance comparison plot |
+| `results/digimic_summary.json` | Community status, Jensen–Shannon divergence, Bray–Curtis distance, and other metrics |
+
+The comparison renormalizes observed abundances over the modeled genera and computes simulated abundances from biomass at `t_end`. The environmental prior informs uptake capacity. Resource supply is fitted using the same sample's 16S abundances, so the plot and metrics describe **in-sample fit**.
+
+DigiMicPy uses the low-substrate linear approximation of the original GEM-CRM uptake function. K still contributes to supply calibration. Leakage outside the modeled resource panel flows into a sink resource with zero uptake. In the NPZ archive, the final `resources` entry is `out_of_panel_sink` and corresponds to the extra resource dimension used by the solver. The `genome_uptake` and `affinity` arrays cover the original resource panel.
+
+## Troubleshooting
+
+- **Rscript, datasets, barrnap, mash, or gapseq is missing.** Activate the environment with `conda activate micrm16s`, then use `command -v` to check the tools listed in the error.
+- **No FASTQ files found, or duplicate community names.** Verify `raw_data` and check that forward-read filenames map to unique community names after removing the FASTQ extension and forward-read suffix.
+- **DADA2 did not produce ASV tables.** Check `01_dada2/dada2.log` and `read_stats.json` for read lengths, trimming, and filtering. After changing the inputs or denoising settings, set a new `paths.results` directory to avoid reusing completed denoising outputs.
+- **Too few modelable genera or no usable GEMs.** Check for genus assignments and positive counts, then review the GEM catalog and `model_errors.json`. Verify that the draft model and transporter evidence files are present. Parameterization requires at least two genera with positive abundance, usable GEMs, and supported resources.
+- **The latest run did not produce a comparison plot.** Check the CLI output and the `status` and `reason` fields in `digimic_summary.json` when available. An existing plot may be from an earlier run.

@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "amplicon-to-gem"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = []
+license = {file = "LICENSE"}
+
+[tool.setuptools.package-data]
+amplicon_to_gem = ["denoise.R"]

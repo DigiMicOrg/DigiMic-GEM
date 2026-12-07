@@ -16,9 +16,8 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from common import command, digest, log, read_json, tool, write_csv, write_json
-from network import Network
-from ul_core import parse_sbml
+from .common import command, digest, log, read_json, tool, write_csv, write_json
+from .ul_core import parse_sbml
 
 CATALOG_FIELDS = ["genus", "accession", "xml_path", "status", "reference_source", "error"]
 
@@ -115,7 +114,6 @@ def build(accession, genome, gem_root, threads, database, timeout):
     species, _ = parse_sbml(xml)
     if not {"c0", "e0"} <= {s["compartment"] for s in species.values()}:
         raise ValueError("Unsupported model compartments: c0/e0 required")
-    Network(xml)  # must expose a biomass reaction for the parameterisation
     shutil.copy2(xml, final)
     write_json(folder / "status.json", dict(status="ok", accession=accession, genome_sha256=digest(genome),
                                             xml_sha256=digest(final), gapseq=str(Path(gap).resolve())))

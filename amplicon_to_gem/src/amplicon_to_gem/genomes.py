@@ -28,7 +28,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from common import (command, digest, fasta, log, read_json, safe_name, text_hash,
+from .common import (command, digest, fasta, log, read_json, safe_name, text_hash,
                     tool, write_csv, write_fasta, write_json)
 
 # Explicit composite-label mapping.

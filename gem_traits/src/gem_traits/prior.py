@@ -26,7 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
-from common import log
+from .common import log
 
 TABLE = "taxon_env_prior.tsv"
 URLS = {
