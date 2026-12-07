@@ -7,3 +7,7 @@ name = "digimic-gem"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = ["amplicon-to-gem", "gem-traits", "digimicpy", "matplotlib"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["digimic_gem*", "digimic"]

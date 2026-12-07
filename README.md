@@ -9,7 +9,7 @@ Install Git and Conda before starting. The Conda environment provides Python 3.1
 From a directory where you want to keep both source checkouts, run:
 
 ```bash
-git clone https://github.com/DigiMicOrg/DigiMic-GEM.git DigiMic-GEM
+git clone https://github.com/DigiMicOrg/DigiMic-GEM.git
 git clone https://github.com/DigiMicOrg/DigiMicPy.git
 cd DigiMic-GEM
 conda env create -f environment.yml
@@ -24,6 +24,22 @@ If you already have a DigiMicPy checkout next to `DigiMic-GEM`, skip its clone c
 If you already have both ASV tables and a GEM catalog, you can use an existing Python 3.11+ environment and run the same three Python commands after cloning. This input mode skips DADA2, reference genome selection, and gapseq.
 
 The workflow needs network access to retrieve reference data. Building the MicrobeAtlas prior for the first time requires approximately 3.6 GB of downloads and 16 GB of temporary disk space. Allow additional space for FASTQ files, reference genomes, and GEMs.
+
+## Python API
+
+The `DigiMic-GEM` distribution exposes the `digimic_gem` Python namespace.
+Import the workflow stages from that namespace:
+
+```python
+from digimic_gem import build_gems, load_community, prepare_traits
+```
+
+- `build_gems` runs the 16S-to-GEM stage and returns ASV table locations and a GEM catalog.
+- `load_community` reads a community's ASV and read-count tables.
+- `prepare_traits` creates an estimator for communities that share a GEM catalog.
+
+The [step-by-step recipe](https://digimic.org/DigiMic-Recipes/real-data.html)
+uses these imports and then calls DigiMicPy's `solve_micrm` directly.
 
 ## Prepare 16S data
 

@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 import tomllib
 
-import digimic
+from digimic_gem import run
 
 
 def main():
@@ -19,8 +19,10 @@ def main():
     config_path = args.config.resolve()
     with config_path.open("rb") as stream:
         config = tomllib.load(stream)
-    summary = digimic.run(config, config_path.parent, asv_dir=args.asv_dir,
-                          catalog=args.catalog, communities=args.community)
+    summary = run(
+        config, config_path.parent, asv_dir=args.asv_dir,
+        catalog=args.catalog, communities=args.community,
+    )
     for name, result in summary.items():
         print(name, result)
     return int(any(result["status"] == "failed" for result in summary.values()))
