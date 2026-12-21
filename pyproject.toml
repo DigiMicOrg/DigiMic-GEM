@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "digimic-gem"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["amplicon-to-gem", "gem-traits", "digimicpy", "matplotlib"]
+dependencies = ["amplicon-to-gem", "gem-traits", "digimicpy>=0.2.0", "matplotlib"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
