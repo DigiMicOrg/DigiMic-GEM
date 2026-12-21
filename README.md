@@ -137,7 +137,7 @@ The catalog requires `genus,accession,xml_path,status` columns. Set `status` to 
 
 The comparison renormalizes observed abundances over the modeled genera and computes simulated abundances from biomass at `t_end`. The environmental prior informs uptake capacity. Resource supply is fitted using the same sample's 16S abundances, so the plot and metrics describe **in-sample fit**.
 
-DigiMicPy uses the low-substrate linear approximation of the original GEM-CRM uptake function. K still contributes to supply calibration. Leakage outside the modeled resource panel flows into a sink resource with zero uptake. In the NPZ archive, the final `resources` entry is `out_of_panel_sink` and corresponds to the extra resource dimension used by the solver. The `genome_uptake` and `affinity` arrays cover the original resource panel.
+DigiMicPy 0.2.0 or later uses the same saturating uptake as calibration. The archived `half_saturation` vector stores the smallest positive finite K for each resource across genera, with `np.inf` for missing estimates and the sink. Leakage outside the modeled resource panel flows into a sink resource with zero uptake. In the NPZ archive, the final `resources` entry is `out_of_panel_sink` and corresponds to the extra resource dimension used by the solver. The `genome_uptake` and `affinity` arrays cover the original resource panel.
 
 ## Troubleshooting
 

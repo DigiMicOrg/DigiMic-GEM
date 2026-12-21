@@ -130,7 +130,7 @@ def infer_environment(U, L, loss, m, K, p, tau, feed_total, cap=0.2, iterations=
                       np.where(np.abs(s - 1) <= 1e-6, "supported", "corrected"))
     s = np.where(np.isnan(s), 1.0, s)
     s[np.abs(s - 1) <= 1e-6] = 1.0
-    return dict(x=x, R=R, rho=rho, rho_violation=float(np.maximum(-rho_raw, 0).sum()),
+    return dict(x=x, R=R, half_saturation=Kc, rho=rho, rho_violation=float(np.maximum(-rho_raw, 0).sum()),
                 B=float(B), C=B * p, s=s, status=status, B_history=history)
 
 

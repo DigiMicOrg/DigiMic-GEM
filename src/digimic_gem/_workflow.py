@@ -12,7 +12,7 @@ from gem_traits.traits import same_genome_same_m
 
 
 def simulate(traits, settings):
-    """Integrate low-substrate MiCRM with GEM-derived traits."""
+    """Integrate MiCRM with the same saturation constants used in calibration."""
     uptake = equal_budget(traits["u"])
     mortality = same_genome_same_m(traits["accessions"], traits["m"])
     leakage, loss = traits["leakage"], traits["loss"]
@@ -36,6 +36,7 @@ def simulate(traits, settings):
     full_leakage[:, :r, r] = loss
     params = MiCRMParameters(
         uptake=np.pad(uptake, ((0, 0), (0, 1))),
+        half_saturation=np.append(environment["half_saturation"], np.inf),
         mortality=mortality,
         resource_supply=np.append(turnover * environment["rho"], 0.0),
         resource_decay=np.full(r + 1, turnover),
@@ -95,6 +96,7 @@ def run(config, root, *, asv_dir=None, catalog=None, communities=()):
         np.savez_compressed(
             output / "parameters.npz", genera=names, resources=[*traits["compounds"], "out_of_panel_sink"],
             genome_uptake=traits["u"], affinity=traits["k"],
+            half_saturation=params.half_saturation,
             uptake=params.uptake, mortality=params.mortality, leakage=params.leakage,
             leakage_fraction=params.leakage_fraction, supply=params.resource_supply,
             decay=params.resource_decay,
